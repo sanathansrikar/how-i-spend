@@ -57,3 +57,12 @@ One Docker image serves the API and the built frontend, behind a single-user pas
 
 Free Render services sleep after ~15 min idle (first request takes ~30s). Back up Neon data with
 `pg_dump "<neon url>" > backup.sql` now and then.
+
+## Releasing
+Render's **Auto-Deploy is Off**: merging to `main` does not deploy. To ship a batch of merged PRs as one deployment:
+1. Render dashboard > how-i-spend > **Manual Deploy > Deploy latest commit**.
+2. Watch **Events** until Live, then check https://how-i-spend.onrender.com/api/v1/health.
+3. Roll back by redeploying an earlier successful deploy from **Events**.
+
+If the batch includes a database migration, take a Neon backup first (`pg_dump "<neon url>" > backup.sql`).
+Commits on `main` newer than the live deploy's commit (shown in Events) are not yet deployed.
