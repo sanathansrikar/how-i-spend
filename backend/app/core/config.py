@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +14,22 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     # 12-factor config: connection details come from the environment, never hardcoded.
     database_url: str = "postgresql+asyncpg://howispend:howispend@localhost:5432/howispend"
+    # Single-user password gate (HTTP Basic). Empty = no gate, for local development only.
+    app_password: str = ""
+    # Built frontend to serve from the same origin as the API; unset/missing = API only.
+    static_dir: str = "static"
     # Stand-in identity until real auth exists: every request acts as this (seeded) user.
     demo_user_email: str = "demo@example.com"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, url: str) -> str:
+        # Adapter pattern: hosts like Neon hand out `postgresql://...?sslmode=require`; asyncpg
+        # needs its own driver prefix and spells the SSL option `ssl`.
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                url = "postgresql+asyncpg://" + url.removeprefix(prefix)
+        return url.replace("sslmode=", "ssl=").replace("&channel_binding=require", "")
 
 
 @lru_cache

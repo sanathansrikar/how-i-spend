@@ -46,3 +46,14 @@ delete the volume and all your data. Back up first:
 scripts/db-backup.sh                          # writes backups/howispend-<timestamp>.sql (git-ignored)
 scripts/db-restore.sh backups/<file>.sql      # replaces ALL current data after a y/N prompt
 ```
+
+## Deploy (always-on, any device)
+One Docker image serves the API and the built frontend, behind a single-user password (HTTP Basic).
+1. **Database:** create a free [Neon](https://neon.tech) Postgres project; copy its connection string.
+2. **App:** push this repo to GitHub, then on [Render](https://render.com) choose *New > Blueprint*
+   and select the repo (uses `render.yaml`). Set `DATABASE_URL` (Neon string) and `APP_PASSWORD`.
+3. Open the `onrender.com` URL on any device, log in (any username + your password).
+   On first start it runs migrations and creates your account with starter categories.
+
+Free Render services sleep after ~15 min idle (first request takes ~30s). Back up Neon data with
+`pg_dump "<neon url>" > backup.sql` now and then.

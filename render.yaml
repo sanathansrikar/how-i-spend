@@ -1,0 +1,12 @@
+# Render Blueprint: one Docker web service. Database is external (Neon); set secrets in the dashboard.
+services:
+  - type: web
+    name: how-i-spend
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
