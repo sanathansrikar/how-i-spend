@@ -29,6 +29,16 @@ class ExpenseCreate(BaseModel):
         return value.upper() if value is not None else None
 
 
+class ExpenseBulkCreate(BaseModel):
+    # Batch request: many expenses saved together, e.g. after the user confirms AI-parsed drafts.
+    model_config = ConfigDict(extra="forbid")
+
+    # Bounded input: max_length caps work per request so one call can't hog the server.
+    expenses: list[ExpenseCreate] = Field(min_length=1, max_length=50)
+    # Optional provenance: links every created expense to the parse attempt that suggested it.
+    parse_attempt_id: uuid.UUID | None = None
+
+
 class ExpenseRead(BaseModel):
     # Response schema: the API contract, kept separate from the DB model so columns can change
     # without silently changing (or leaking through) what clients see.

@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.db.session import get_session
 from app.models import Category, User
-from app.schemas.expense import ExpenseCreate, ExpenseRead, ExpenseUpdate
+from app.schemas.expense import ExpenseBulkCreate, ExpenseCreate, ExpenseRead, ExpenseUpdate
 from app.services import categories as category_service
 from app.services import expenses as expense_service
+from app.services import parse_attempts as attempt_service
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
@@ -89,6 +90,46 @@ async def create_expense(
         note=payload.note,
     )
     return ExpenseRead.model_validate(expense)
+
+
+@router.post("/bulk", response_model=list[ExpenseRead], status_code=status.HTTP_201_CREATED)
+async def create_expenses(
+    payload: ExpenseBulkCreate,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> list[ExpenseRead]:
+    """Create up to 50 expenses at once; all are saved or none are.
+
+    Any unknown category returns 422 naming the offending rows (1-based), and nothing is saved.
+    `parse_attempt_id`, if given, must be one of your own parse attempts.
+    """
+    if payload.parse_attempt_id is not None and not await attempt_service.get_attempt(
+        session, user.id, payload.parse_attempt_id
+    ):
+        raise HTTPException(status_code=422, detail="Unknown parse attempt.")
+    # Validate everything up front so a bad row 7 fails the request before any write.
+    known = {c.name.lower(): c for c in await category_service.list_categories(session, user.id)}
+    bad_rows = [
+        f"row {i} ({item.category})"
+        for i, item in enumerate(payload.expenses, start=1)
+        if item.category and item.category.lower() not in known
+    ]
+    if bad_rows:
+        raise HTTPException(status_code=422, detail=f"Unknown categories: {', '.join(bad_rows)}.")
+    rows = [
+        {
+            "amount": item.amount,
+            "spent_on": item.spent_on,
+            "category": known[item.category.lower()] if item.category else None,
+            "currency": item.currency,
+            "merchant": item.merchant,
+            "note": item.note,
+            "parse_attempt_id": payload.parse_attempt_id,
+        }
+        for item in payload.expenses
+    ]
+    created = await expense_service.create_expenses(session, user, rows)
+    return [ExpenseRead.model_validate(expense) for expense in created]
 
 
 @router.get("/{expense_id}", response_model=ExpenseRead)
