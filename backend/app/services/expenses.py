@@ -11,6 +11,34 @@ from sqlalchemy.orm import selectinload
 from app.models import Category, Expense, User
 
 
+def _build_expense(
+    user: User,
+    *,
+    amount: Decimal,
+    spent_on: date,
+    category: Category | None,
+    currency: str | None,
+    merchant: str | None,
+    note: str | None,
+    parse_attempt_id: uuid.UUID | None = None,
+) -> Expense:
+    return Expense(
+        # user_id comes from the authenticated user, never from the request body.
+        user_id=user.id,
+        category_id=category.id if category else None,
+        parse_attempt_id=parse_attempt_id,
+        amount=amount,
+        # Default: fall back to the user's own currency when the client does not say.
+        currency=currency or user.currency,
+        spent_on=spent_on,
+        merchant=merchant,
+        note=note,
+        # Set the relationship up front: the response needs the category name, and lazy loading
+        # it later would fail in async code.
+        category=category,
+    )
+
+
 async def create_expense(
     session: AsyncSession,
     user: User,
@@ -22,19 +50,14 @@ async def create_expense(
     merchant: str | None,
     note: str | None,
 ) -> Expense:
-    expense = Expense(
-        # user_id comes from the authenticated user, never from the request body.
-        user_id=user.id,
-        category_id=category.id if category else None,
+    expense = _build_expense(
+        user,
         amount=amount,
-        # Default: fall back to the user's own currency when the client does not say.
-        currency=currency or user.currency,
         spent_on=spent_on,
+        category=category,
+        currency=currency,
         merchant=merchant,
         note=note,
-        # Set the relationship up front: the response needs the category name, and lazy loading
-        # it later would fail in async code.
-        category=category,
     )
     session.add(expense)
     # Unit of work: one commit makes the whole row durable (or none of it).
@@ -42,6 +65,19 @@ async def create_expense(
     # Re-read the amount: the DB rounds to 2 places, so "5" comes back as "5.00", like GET.
     await session.refresh(expense, ["amount"])
     return expense
+
+
+async def create_expenses(
+    session: AsyncSession, user: User, rows: Sequence[dict[str, Any]]
+) -> list[Expense]:
+    """Save several expenses in one transaction: all of them are stored, or none are."""
+    expenses = [_build_expense(user, **row) for row in rows]
+    session.add_all(expenses)
+    # Atomicity: a single commit, so a failure on row 7 can't leave rows 1-6 behind.
+    await session.commit()
+    for expense in expenses:
+        await session.refresh(expense, ["amount"])
+    return expenses
 
 
 async def get_expense(
