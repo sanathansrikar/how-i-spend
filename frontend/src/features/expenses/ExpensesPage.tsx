@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/table'
 import { formatDate, formatMoney, monthRange } from '@/lib/format'
 import ExpenseForm from './ExpenseForm'
+import QuickAdd from './QuickAdd'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -70,6 +71,15 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Quick add with AI</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QuickAdd />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Add expense</CardTitle>
