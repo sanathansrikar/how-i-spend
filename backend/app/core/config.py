@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     app_password: str = ""
     # Built frontend to serve from the same origin as the API; unset/missing = API only.
     static_dir: str = "static"
+    # AI expense parsing (Google Gemini free tier). Empty key = the parse endpoint answers 503.
+    gemini_api_key: str = ""
+    # Configurable: model names change over time, so switching is an env var, not a deploy of code.
+    gemini_model: str = "gemini-2.5-flash"
+    # Below this self-reported confidence the parse is rejected and no drafts are offered.
+    parse_min_confidence: float = 0.5
     # Stand-in identity until real auth exists: every request acts as this (seeded) user.
     demo_user_email: str = "demo@example.com"
 
