@@ -55,6 +55,10 @@ One Docker image serves the API and the built frontend, behind a single-user pas
 3. Open the `onrender.com` URL on any device, log in (any username + your password).
    On first start it runs migrations and creates your account with starter categories.
 
+**AI quick add (optional):** create a free key at [Google AI Studio](https://aistudio.google.com/apikey)
+and set `GEMINI_API_KEY` in Render. Without it, `/expenses/parse` answers 503 and the rest works.
+`GEMINI_MODEL` (default `gemini-2.5-flash`) switches the model if Google retires it.
+
 Free Render services sleep after ~15 min idle (first request takes ~30s). Back up Neon data with
 `pg_dump "<neon url>" > backup.sql` now and then.
 
